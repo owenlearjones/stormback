@@ -425,6 +425,7 @@ func _check_rotation() -> void:
 	if tall == rotate.visible: return
 	rotate.visible = tall
 	rotate.move_to_front()
+	if G.main.save == null: return   # still loading, already paused
 	if tall: get_tree().paused = true
 	else: get_tree().paused = pause.visible and G.running
 
@@ -459,6 +460,9 @@ func _main_menu() -> void:
 
 func _confirm_new() -> void:
 	_menu([_lab(_text("Start again? This replaces your saved game."), 17), ["Start new game", func(): G.main.new_game()], ["Back", _main_menu]])
+
+func progress(v: float) -> void:
+	loading.text = "Raising the island...  %d%%" % (v * 100)
 
 func show_title() -> void:
 	loading.hide()

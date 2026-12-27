@@ -38,7 +38,9 @@ func height_at(x: float, z: float) -> float:
 func ground(x: float, z: float, up := 0.0) -> Vector3:
 	return Vector3(x, height_at(x, z) + up, z)
 
-func build() -> void:
+var _noise: FastNoiseLite
+
+func build_heights() -> void:
 	var a := FastNoiseLite.new()
 	a.seed = 11
 	a.frequency = 0.017
@@ -67,10 +69,10 @@ func build() -> void:
 				var t := 1.0 - smoothstep(s[2], s[3], p.distance_to(s[0]))
 				h = lerpf(h, s[1], t)
 			hs[j * w + i] = h
-	_mesh(b)
-	_foliage()
+	_noise = b
 
-func _mesh(noise: FastNoiseLite) -> void:
+func build_terrain() -> void:
+	var noise := _noise
 	seed(4)
 	var kit := Kit.new()
 	kit.jitter = 0.018
@@ -122,7 +124,7 @@ func _clear(p: Vector2, pad: float) -> bool:
 		if p.distance_to(SITES[k][0]) < SITES[k][2] + pad: return false
 	return true
 
-func _foliage() -> void:
+func build_foliage() -> void:
 	foliage.shader = preload("res://shaders/foliage.gdshader")
 	seed(77)
 	var pine := Kit.new()

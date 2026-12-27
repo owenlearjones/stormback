@@ -26,17 +26,27 @@ func _ready() -> void:
 	add_child(G.hud)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	get_tree().paused = true   # nothing moves until the whole world exists
 	G.island = _add("island")
-	G.island.build()
+	await step(.05)
+	G.island.build_heights()
+	await step(.15)
+	G.island.build_terrain()
+	await step(.35)
+	G.island.build_foliage()
+	await step(.5)
 	G.ocean = _add("ocean")
 	G.ocean.build()
+	await step(.55)
 	G.sky = _add("sky")
 	G.sky.build()
+	await step(.6)
 	G.props = _add("props")
 	G.giant = _add("giant")
 	G.giant.build()
 	G.lighthouse = _add("lighthouse")
 	G.lighthouse.build()
+	await step(.7)
 	for i in 3:
 		var s = _add("shrine")
 		s.build(i)
@@ -45,16 +55,20 @@ func _ready() -> void:
 	G.courier.build()
 	_places()
 	_bridge()
+	await step(.75)
 	G.player = preload("res://scripts/player.gd").new()
 	G.player.position = G.island.site("camp") + Vector3(1, .3, 5)
 	add_child(G.player)
+	title_cam.make_current()
 	_scatter()
-	await get_tree().process_frame
+	await step(.8)
 	G.sfx = _add("sfx")
 	G.sfx.build()
+	await step(1.0)
 	save = _add("save")
 	tips = _add("tips")
 	tips.on = G.hud.hints_on
+	get_tree().paused = false
 	randomize()
 	G.hud.apply_settings()
 	title_cam.make_current()
@@ -64,6 +78,19 @@ func _ready() -> void:
 		if script and script.can_instantiate(): add_child(script.new())
 		else: get_tree().quit(2)   # fail fast instead of idling
 	else: G.hud.show_title()
+
+var step_t := Time.get_ticks_msec()
+var steps := PackedStringArray()
+
+func step(done: float) -> void:
+	steps.append("%d%% %dms" % [done * 100, Time.get_ticks_msec() - step_t])
+	step_t = Time.get_ticks_msec()
+	G.hud.progress(done)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	steps.append("draw %dms" % (Time.get_ticks_msec() - step_t))
+	step_t = Time.get_ticks_msec()
+	if done >= 1.0: print("Loading: ", ", ".join(steps))
 
 func _add(n: String) -> Node:
 	var s = load("res://scripts/%s.gd" % n).new()
