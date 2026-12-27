@@ -576,14 +576,25 @@ func menus() -> void:
 	G.main.new_game()
 	G.main.intro.set_process_unhandled_input(false)   # ignore stray clicks on the test window
 	for i in 5:
+		if "--save-only" in OS.get_cmdline_user_args(): break
 		await secs(3.4)
 		await snap("intro%d" % (i + 1))
 		if i < 4: G.main.intro.next()
 	G.main.intro.finish()
 	G.giant.timer = 9999
-	var t0 := Time.get_ticks_usec()
-	G.main.save.write()
-	ok("autosave is quick", Time.get_ticks_usec() - t0 < 25000, "%.1f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	var took: Array = []
+	for i in 12:
+		var t0 := Time.get_ticks_usec()
+		G.main.save.write_later()
+		took.append(snappedf((Time.get_ticks_usec() - t0) / 1000.0, .1))
+		await secs(1.2)
+	ok("background saves reach the disk", not G.main.save.peek().is_empty())
+	var order := took.duplicate()
+	order.sort()
+	ok("autosave is quick", order[-1] < 25, "typical %.1f ms, all %s" % [order[6], took])
+	if "--save-only" in OS.get_cmdline_user_args():
+		wipe()
+		return
 	await phone()
 	put(I.site("camp") + Vector3(3.5, .2, 5.2), .1)
 	await secs(3)

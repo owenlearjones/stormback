@@ -5,11 +5,14 @@ const VERSION := 1
 const EVERY := 30.0
 var path := "user://stormback.save"
 var timer := EVERY
+var task := -1
+var task_ok := true
 
 func _process(d: float) -> void:
+	if task >= 0 and WorkerThreadPool.is_task_completed(task): finish()
 	if not G.running: return
 	timer -= d
-	if timer <= 0: write()
+	if timer <= 0: write_later()
 
 func collect() -> Dictionary:
 	var P = G.player
@@ -51,20 +54,41 @@ func collect() -> Dictionary:
 		"props": props, "lashes": ropes, "creatures": crabs, "felled": felled, "hits": hits, "tips": G.tips_seen.duplicate(),
 	}
 
+## Saves right now and reports whether it worked. Used for pausing, quitting and "Save progress".
 func write() -> bool:
+	finish()
 	timer = EVERY
+	var good := _store(collect())
+	if not good: _failed()
+	return good
+
+## Autosave: gathers the world here, then writes the file in the background so a slow disk
+## never makes the game stutter.
+func write_later() -> void:
+	timer = EVERY
+	if task >= 0: return
+	var data := collect()
+	task = WorkerThreadPool.add_task(func(): task_ok = _store(data))
+
+func finish() -> void:
+	if task < 0: return
+	WorkerThreadPool.wait_for_task_completion(task)
+	task = -1
+	if not task_ok: _failed()
+
+func _exit_tree() -> void: finish()
+
+func _failed() -> void: G.say("Could not save your progress. Is the disk full?", 5)
+
+func _store(data: Dictionary) -> bool:
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	var good := f != null
-	if good:
-		good = f.store_var(collect())
-		f.close()
-	good = good and not _read(tmp).is_empty()
-	if good:
-		if not _read(path).is_empty(): DirAccess.copy_absolute(path, path + ".bak")
-		good = DirAccess.rename_absolute(tmp, path) == OK
-	if not good: G.say("Could not save your progress. Is the disk full?", 5)
-	return good
+	if f == null: return false
+	var good := f.store_var(data)
+	f.close()
+	if not good or _read(tmp).is_empty(): return false
+	if not _read(path).is_empty(): DirAccess.copy_absolute(path, path + ".bak")
+	return DirAccess.rename_absolute(tmp, path) == OK
 
 func _read(p: String) -> Dictionary:
 	if not FileAccess.file_exists(p): return {}
@@ -78,6 +102,7 @@ func _read(p: String) -> Dictionary:
 	return {}
 
 func peek() -> Dictionary:
+	finish()
 	var d := _read(path)
 	return d if not d.is_empty() else _read(path + ".bak")
 
