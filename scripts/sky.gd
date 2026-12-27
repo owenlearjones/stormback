@@ -105,7 +105,7 @@ func _process(d: float) -> void:
 			strike()
 	refresh()
 
-func strike() -> void:
+func strike(silent := false) -> void:
 	flash = 1.0
 	var an := randf() * TAU
 	var dist := randf_range(120, 240)
@@ -120,6 +120,7 @@ func strike() -> void:
 		p += side * randf_range(-8, 8) - Vector3.UP * randf_range(6, 14)
 	im.surface_end()
 	bolt.mesh = im
+	if silent: return
 	get_tree().create_timer(dist / 200.0).timeout.connect(func(): G.play("thunder", null, -2, randf_range(.8, 1.1)))
 
 func refresh() -> void:
@@ -159,7 +160,7 @@ func refresh() -> void:
 	dm.set_shader_parameter("flash", flash)
 	if G.ocean:
 		dm.set_shader_parameter("wt", G.ocean.t)
-		G.ocean.m.set_shader_parameter("light", clampf(en, 0, 1))
+		for q in [["light", clampf(en, 0, 1)], ["sund", l.normalized()], ["sunc", lc], ["sune", en], ["amb", amb], ["ambe", env.ambient_light_energy]]: G.ocean.m.set_shader_parameter(q[0], q[1])
 	rain.visible = s > .05
 	var cam := get_viewport().get_camera_3d()
 	if cam:

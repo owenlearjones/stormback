@@ -16,7 +16,7 @@ func _ready() -> void:
 	G.main = self
 	G.reset()
 	var args := OS.get_cmdline_user_args()
-	G.testing = not args.is_empty()
+	G.testing = not args.is_empty() and args != PackedStringArray(["--draw-loading"])
 	title_cam.far = 1000
 	title_cam.fov = 60
 	add_child(title_cam)
@@ -27,6 +27,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().paused = true   # nothing moves until the whole world exists
+	get_viewport().disable_3d = not "--draw-loading" in OS.get_cmdline_user_args()   # drawing a half-built world compiles shaders for nothing
 	G.island = _add("island")
 	await step(.05)
 	G.island.build_heights()
@@ -64,7 +65,10 @@ func _ready() -> void:
 	await step(.8)
 	G.sfx = _add("sfx")
 	G.sfx.build()
-	await step(1.0)
+	await step(.9)
+	get_viewport().disable_3d = false
+	await step(.93)
+	await _warm_up()
 	save = _add("save")
 	tips = _add("tips")
 	tips.on = G.hud.hints_on
@@ -81,6 +85,39 @@ func _ready() -> void:
 
 var step_t := Time.get_ticks_msec()
 var steps := PackedStringArray()
+
+## Draw every night, storm and particle effect once behind the loading screen, so the
+## browser prepares their shaders now rather than freezing in the middle of a storm.
+func _warm_up() -> void:
+	var lights: Array = [G.player.lantern, G.lighthouse.spot, G.lighthouse.glow]
+	for s in G.shrines: lights.append(s.light)
+	for l in lights:
+		l.visible = true
+		l.light_energy = 1.0
+	G.hour = 22.0
+	G.storm = .8
+	G.sky.refresh()
+	G.sky.strike(true)
+	G.sky.bolt.visible = true
+	G.lighthouse.bm.set_shader_parameter("power", 1.0)
+	var some: Node = get_tree().get_first_node_in_group("prop")
+	some.view.material_overlay = G.player.glow
+	var c := add_creature(G.island.site("camp") + Vector3(0, 2, 0))
+	G.puff(G.island.site("camp") + Vector3.UP * 2, Color.WHITE)
+	title_cam.position = G.island.site("camp") + Vector3(-14, 9, 16)
+	title_cam.look_at(G.island.site("light"))
+	await step(.97)
+	c.free()
+	some.view.material_overlay = null
+	for s in G.shrines: s.light.visible = false
+	G.player.lantern.light_energy = 0.0
+	G.sky.bolt.visible = false
+	G.sky.flash = 0.0
+	G.hour = 8.0
+	G.storm = 0.0
+	G.sky.refresh()
+	_orbit(0)
+	await step(1.0)
 
 func step(done: float) -> void:
 	steps.append("%d%% %dms" % [done * 100, Time.get_ticks_msec() - step_t])

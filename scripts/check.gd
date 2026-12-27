@@ -45,6 +45,7 @@ func _ready() -> void:
 	get_tree().quit(1 if fails > 0 else 0)
 
 func checks() -> void:
+	wipe()
 	G.hud.show_title()
 	var btn: Button = G.hud.title.find_children("*", "Button", true, false)[0]
 	btn.pressed.emit()
@@ -258,6 +259,7 @@ func checks() -> void:
 	await secs(2)
 	ok("sea streams past", G.ocean.scroll.length() > 5)
 	await touch_checks()
+	wipe()
 	print("RESULT  %d failed" % fails)
 
 func JoltCheck() -> bool:

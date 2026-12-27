@@ -20,6 +20,7 @@ var beacon := ProgressBar.new()
 var warm_l := Label.new()
 var vig := TextureRect.new()
 var loading := Label.new()
+var curtain := ColorRect.new()
 var msg_t := 0.0
 var hit_t := 0.0
 var quality := 1
@@ -102,6 +103,9 @@ func _ready() -> void:
 	loading.set_anchors_preset(Control.PRESET_FULL_RECT)
 	loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	curtain.color = Color(.06, .12, .17)
+	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(curtain)
 	root.add_child(loading)
 	controls.font = font
 	_story()
@@ -462,15 +466,17 @@ func _confirm_new() -> void:
 	_menu([_lab(_text("Start again? This replaces your saved game."), 17), ["Start new game", func(): G.main.new_game()], ["Back", _main_menu]])
 
 func progress(v: float) -> void:
-	loading.text = "Raising the island...  %d%%" % (v * 100)
+	loading.text = "Raising the island...  %d%%" % (v * 100) if v < .9 else "Preparing light and weather...\nThis takes longest on the first visit."
 
 func show_title() -> void:
 	loading.hide()
+	curtain.hide()
 	_main_menu()
 	title.show()
 
 func start() -> void:
 	loading.hide()
+	curtain.hide()
 	title.hide()
 	play_ui.show()
 	marks.show()
